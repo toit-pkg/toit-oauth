@@ -67,7 +67,7 @@ class DeviceOAuth_ extends OAuth:
         sleep --ms=(1000 * interval-s)
 
         // Check if the user has authorized the application.
-        response = client.post-json --uri=token-url_ --headers=headers {
+        response = client.post-form --uri=token-url_ --headers=headers {
           "client_id": client-id_,
           "device_code": device-code,
           "grant_type": "urn:ietf:params:oauth:grant-type:device_code",

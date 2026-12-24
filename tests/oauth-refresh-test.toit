@@ -25,7 +25,7 @@ test-refresh-happy-path:
   server := http.Server --logger=(log.default.with-level log.FATAL-LEVEL)
   task --background::
     server.listen socket:: | request/http.RequestIncoming writer/http.ResponseWriter |
-      received-body = json.decode-stream request.body
+      received-body = read-token-request request
       if request.path == "/token":
         writer.write-headers 200
         writer.out.write (json.encode {

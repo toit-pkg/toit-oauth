@@ -373,17 +373,17 @@ abstract class OAuth extends TokenAuthProvider:
     if not token.refresh-token:
       throw "No refresh token available."
     with-http-client network --root-certificates=root-certificates_: | client/http.Client |
-      response := client.post-json --uri=token-url_ {
+      headers := http.Headers
+      headers.add "Accept" "application/json"
+      parameters := {
         "client_id": client-id_,
-        // When using the device flow, some providers don't want the client to have
-        // a client secret. However, in those cases we tend to not have a refresh
-        // token either. So if the client secret is null we shouldn't reach this line.
-        // If there is a provider that has a refresh token and no client secret, we
-        // just send null here.
-        "client_secret": client-secret_,
         "refresh_token": token.refresh-token,
         "grant_type": "refresh_token",
       }
+      // When using the device flow, some providers don't want the client to have
+      // a client secret.
+      if client-secret_: parameters["client_secret"] = client-secret_
+      response := client.post-form --uri=token-url_ --headers=headers parameters
       new-token := parse-token-response_ response
       if not new-token.refresh-token:
         // Some providers (e.g. Google) only issue a refresh token on the very
@@ -533,11 +533,9 @@ class OAuthCodeFlow:
         "redirect_uri": redirect-url,
         "grant_type": "authorization_code",
       }
-      encoded-params := build-url-encoded-query-parameters parameters
       headers := http.Headers
       headers.add "Accept" "application/json"
-      url-with-code := "$token-url?$encoded-params"
-      response := client.get --uri=url-with-code --headers=headers
+      response := client.post-form --uri=token-url --headers=headers parameters
       return parse-token-response_ response
 
     unreachable

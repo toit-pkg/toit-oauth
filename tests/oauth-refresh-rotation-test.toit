@@ -31,7 +31,7 @@ test-refresh-token-preserved-when-omitted:
   server := http.Server --logger=(log.default.with-level log.FATAL-LEVEL)
   task --background::
     server.listen socket:: | request/http.RequestIncoming writer/http.ResponseWriter |
-      body := json.decode-stream request.body
+      body := read-token-request request
       if request.path == "/token":
         refresh-bodies.add body
         // Note: response omits refresh_token entirely.
