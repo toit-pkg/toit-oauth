@@ -20,10 +20,12 @@ class Token:
   */
   constructor
       --.access-token
-      --.token-type
+      --token-type/string
       --expires-in-s/int?
       --.refresh-token
       --.scopes=null:
+    // The type is case insensitive.
+    this.token-type = token-type.to-ascii-lower
     expires-at = expires-in-s and (Time.now + (Duration --s=expires-in-s))
 
   constructor.from-json json/Map:
