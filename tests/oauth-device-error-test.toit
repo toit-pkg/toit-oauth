@@ -38,7 +38,6 @@ test-device-poll-http-error:
           "user_code": "USER123",
           "verification_uri": "http://localhost:$port/verify",
           "expires_in": 60,
-          "interval": 0,
         })
       else if request.path == "/token":
         poll-count++

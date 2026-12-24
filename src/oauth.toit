@@ -518,6 +518,13 @@ class OAuthCodeFlow:
   get-token response-url/string --network/net.Client?=null -> Token:
     parsed := url.QueryString.parse response-url
 
+    error := parsed.parameters.get "error"
+    if error:
+      // For example "access_denied", if the user didn't allow the access.
+      throw (AuthException
+          --error-code=error
+          --error-description=parsed.parameters.get "error_description")
+
     code := parsed.parameters.get "code"
     if not code:
       exception := AuthException
