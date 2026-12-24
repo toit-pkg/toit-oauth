@@ -58,7 +58,8 @@ class DeviceOAuth_ extends OAuth:
       user-code := decoded["user_code"]
       verification-uri := decoded["verification_uri"]
       expires-in-s :=decoded["expires_in"]
-      interval-s := decoded["interval"]
+      // The interval is optional. The specification asks for 5 seconds without it.
+      interval-s := decoded.get "interval" --if-absent=: 5
 
       block.call verification-uri user-code
 
@@ -157,6 +158,7 @@ class LocalhostCodeOAuth_ extends OAuth:
       network-needs-close = true
 
     server-socket/tcp.ServerSocket? := null
+    server-task/Task? := null
 
     try:
       server-socket = network.tcp-listen 0
@@ -180,21 +182,20 @@ class LocalhostCodeOAuth_ extends OAuth:
       block.call authenticate-url null
 
       session-latch := monitor.Latch
-      server-task := task::
+      server-task = task::
         server.listen server-socket:: | request/http.Request writer/http.ResponseWriter |
           if request.path.starts-with redirect-path_ and request.path.contains "?":
-            // TODO(florian): extract error if there is one:
-            // ```
-            // http://localhost:41055/auth?error=server_error&error_description=Database+error+saving+new+user
-            // ```
             received-state := (url.QueryString.parse request.path).parameters.get "state"
             if received-state != state:
               writer.write-headers 400
               writer.out.write "Invalid state parameter."
             else:
-              token := code-flow.get-token request.path --network=network
+              token/Token? := null
+              exception := catch:
+                token = code-flow.get-token request.path --network=network
+              if exception: writer.out.write "The login failed. "
               writer.out.write "You can close this window now."
-              session-latch.set token
+              session-latch.set (exception or token)
           else if request.path.starts-with redirect-path_:
             // No query parameters.
             // The information might be in the fragment (hash) data.
@@ -221,10 +222,11 @@ class LocalhostCodeOAuth_ extends OAuth:
             writer.out.write "Invalid request."
 
       result := session-latch.get
-      sleep --ms=1  // Give the server time to respond with the success message.
-      server-task.cancel
+      sleep --ms=1  // Give the server time to respond with the message.
+      if result is not Token: throw result
       return result
     finally:
+      if server-task: server-task.cancel
       if server-socket:
         server-socket.close
       if network-needs-close:
