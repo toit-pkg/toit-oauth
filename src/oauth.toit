@@ -98,10 +98,14 @@ abstract class TokenAuthProvider implements AuthProvider:
   /** See $AuthProvider.ensure-authenticated. */
   ensure-authenticated --network/net.Client?=null [block] -> none:
     if is-authenticated: return
-    if token_ != null:
-      token_ = refresh token_ --network=network
-      save_
-      return
+    if token_ != null and token_.refresh-token:
+      exception := catch --unwind=(: not is-invalid-grant_ it):
+        token_ = refresh token_ --network=network
+      if not exception:
+        save_
+        return
+      // The refresh token has expired, or the user has revoked it.
+      // The user has to log in again.
 
     token_ = do-authentication_ --network=network block
     save_
@@ -110,6 +114,10 @@ abstract class TokenAuthProvider implements AuthProvider:
   auth-headers -> Map:
     if token_ == null: return {:}
     return token_.auth-headers
+
+  static is-invalid-grant_ exception/any -> bool:
+    return exception is AuthException and
+        (exception as AuthException).error-code == "invalid_grant"
 
   save_ -> none:
     if token_ == null: throw "INVALID_STATE"
