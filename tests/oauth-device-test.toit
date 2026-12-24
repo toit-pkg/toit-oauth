@@ -26,8 +26,8 @@ test-device-happy-path:
   server := http.Server --logger=(log.default.with-level log.FATAL-LEVEL)
   task --background::
     server.listen socket:: | request/http.RequestIncoming writer/http.ResponseWriter |
-      request.body.drain
       if request.path == "/device":
+        request.body.drain
         endpoint-call-count++
         body := json.encode {
           "device_code": "DC-1",
@@ -40,6 +40,8 @@ test-device-happy-path:
         writer.out.write body
       else if request.path == "/token":
         poll-count++
+        parameters := read-token-request request
+        expect-equals "DC-1" parameters["device_code"]
         if poll-count == 1:
           // First poll: not yet authorized.
           writer.write-headers 400

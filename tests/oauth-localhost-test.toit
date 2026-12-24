@@ -27,9 +27,8 @@ test-localhost-happy-path:
   server := http.Server --logger=(log.default.with-level log.FATAL-LEVEL)
   task --background::
     server.listen socket:: | request/http.RequestIncoming writer/http.ResponseWriter |
-      request.body.drain
-      if request.query.resource.starts-with "/token":
-        received-token-params = request.query.parameters
+      if request.path == "/token":
+        received-token-params = read-token-request request
         body := json.encode {
           "access_token": "AT-1",
           "token_type": "bearer",
